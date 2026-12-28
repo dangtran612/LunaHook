@@ -29,6 +29,11 @@ jobs:
         with:
           submodules: recursive
       - run: python build.py build ${{ matrix.language }} winxp
+      - name: Ensure builds directory exists before pack.py
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path builds | Out-Null
+          Get-ChildItem -Force
       - run: python scripts/pack.py
       - uses: actions/upload-artifact@v4
         with:
@@ -62,6 +67,12 @@ jobs:
           dir: ${{ runner.temp }}
           setup-python: true
       - run: python build.py ${{ matrix.cmd }}
+      - name: Inspect build output and ensure builds directory
+        shell: pwsh
+        run: |
+          Get-ChildItem -Force
+          New-Item -ItemType Directory -Force -Path builds | Out-Null
+          Get-ChildItem -Force builds
       - run: python scripts/pack.py
       - uses: actions/upload-artifact@v4
         with:
