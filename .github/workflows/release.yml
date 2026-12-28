@@ -109,14 +109,29 @@ jobs:
           submodules: recursive
       - uses: actions/download-artifact@v4
         with:
-          path: builds
+          path: build
+      - name: Normalize downloaded artifact layout for build.py merge
+        shell: pwsh
+        run: |
+          Get-ChildItem -Recurse -Depth 3 build | Select-Object FullName
+          Get-ChildItem -Directory build | ForEach-Object {
+            $nested = Join-Path $_.FullName "builds"
+            if (Test-Path $nested) {
+              Get-ChildItem -Force $nested | Move-Item -Destination $_.FullName -Force
+              Remove-Item $nested -Force
+            }
+          }
       - run: python build.py merge
+      - name: Inspect merged output
+        shell: pwsh
+        run: |
+          if (Test-Path builds) { Get-ChildItem -Force builds }
+          Get-ChildItem -Force
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ needs.loadversion.outputs.version }}
           files: |
-            builds/**/*.zip
-            builds/*_winxp/*.zip
-            builds/plugin*/*.zip
+            builds/*
+            build/*.zip
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
