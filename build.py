@@ -147,9 +147,30 @@ def build_langx_xp(lang):
     cmd = (
         f'cmake -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DBUILD_PLUGIN=OFF -DWINXP=1 -DLANGUAGE={lang} ../CMakeLists.txt '
         f'-G "{gen}" -A win32 -B "{build_dir}" && '
-        f'cmake --build "{build_dir}" --config Release --target ALL_BUILD -j 14 && '
-        f'call dobuildxp.bat'
+        f'cmake --build "{build_dir}" --config Release --target ALL_BUILD -j 14'
     )
+    run_cmd(cmd, cwd=scripts_dir)
+
+
+def build_plugin(bit):
+    gen = detect_vs_generator()
+    scripts_dir = os.path.join(rootDir, "scripts")
+    if bit == "32":
+        build_dir = os.path.join(rootDir, "build", "plugin32")
+        cmd = (
+            f'cmake -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DBUILD_CORE=OFF -DPLUGIN=1 ../CMakeLists.txt '
+            f'-G "{gen}" -A win32 -T host=x86 -B "{build_dir}" && '
+            f'cmake --build "{build_dir}" --config Release --target ALL_BUILD -j 14'
+        )
+    elif bit == "64":
+        build_dir = os.path.join(rootDir, "build", "plugin64")
+        cmd = (
+            f'cmake -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DBUILD_CORE=OFF -DPLUGIN=1 ../CMakeLists.txt '
+            f'-G "{gen}" -A x64 -T host=x64 -B "{build_dir}" && '
+            f'cmake --build "{build_dir}" --config Release --target ALL_BUILD -j 14'
+        )
+    else:
+        sys.exit(2)
     run_cmd(cmd, cwd=scripts_dir)
 
 
@@ -158,9 +179,9 @@ scripts_dir = os.path.join(rootDir, "scripts")
 cmd_arg = sys.argv[1] if len(sys.argv) > 1 else ""
 
 if cmd_arg == "plg32":
-    run_cmd("cmd /c buildplugin32.bat", cwd=scripts_dir)
+    build_plugin("32")
 elif cmd_arg == "plg64":
-    run_cmd("cmd /c buildplugin64.bat", cwd=scripts_dir)
+    build_plugin("64")
 elif cmd_arg == "build":
     lang = sys.argv[2]
     bit = sys.argv[3]
