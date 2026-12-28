@@ -5,9 +5,51 @@ rootDir = os.path.dirname(os.path.abspath(__file__))
 
 
 def run_cmd(cmd, cwd=None):
+    print(f"> {cmd}", flush=True)
     res = subprocess.run(cmd, cwd=cwd, shell=True)
     if res.returncode != 0:
         sys.exit(res.returncode)
+
+
+def detect_vs_generator(prefer_old=False):
+    # Cho phép ép generator qua biến môi trường nếu cần
+    env_gen = os.environ.get("CMAKE_GENERATOR", "").strip()
+    if env_gen:
+        return env_gen
+
+    # Dò phiên bản Visual Studio thực tế cài trên runner bằng vswhere
+    vswhere = r"C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe"
+    major = None
+    if os.path.exists(vswhere):
+        out = subprocess.check_output(
+            [vswhere, "-latest", "-products", "*", "-property", "installationVersion"],
+            text=True,
+            errors="ignore",
+        ).strip()
+        if out:
+            major = out.split(".")[0]
+
+    mapping = {
+        "18": "Visual Studio 18 2026",
+        "17": "Visual Studio 17 2022",
+        "16": "Visual Studio 16 2019",
+        "15": "Visual Studio 15 2017",
+    }
+    if major in mapping:
+        return mapping[major]
+
+    # Nếu không dò được qua vswhere, kiểm tra danh sách generator của cmake
+    cmake_help = subprocess.check_output(["cmake", "--help"], text=True, errors="ignore")
+    order = (
+        ["Visual Studio 16 2019", "Visual Studio 17 2022", "Visual Studio 18 2026"]
+        if prefer_old
+        else ["Visual Studio 18 2026", "Visual Studio 17 2022", "Visual Studio 16 2019"]
+    )
+    for gen in order:
+        if gen in cmake_help:
+            return gen
+
+    return "Visual Studio 17 2022"
 
 
 if len(sys.argv) > 1 and sys.argv[1] == "loadversion":
@@ -40,7 +82,8 @@ if len(sys.argv) > 1 and sys.argv[1] == "merge":
             candidates = [
                 os.path.join(artifact_root, f"{lang}_{bit}", f"Release_{lang}"),
                 os.path.join(artifact_root, f"{lang}_{bit}", f"{arch}_{lang}"),
-                os.path.join(rootDir, "build", f"{arch}_{lang}"),
+                os.path.join(artifact_root, f"{lang}_{bit}", "build", f"{arch}_{lang}"),
+                os.path.join(artifact_root, f"{arch}_{lang}"),
             ]
             for src in candidates:
                 if os.path.isdir(src):
@@ -75,12 +118,8 @@ def installVCLTL():
     run_cmd(f'cmd /c "{os.path.join(temp_dir, "VC-LTL5", "Install.cmd")}"')
 
 
-def get_generator(default_gen):
-    return os.environ.get("CMAKE_GENERATOR", default_gen)
-
-
 def build_langx(lang, bit):
-    gen = get_generator("Visual Studio 17 2022")
+    gen = detect_vs_generator()
     scripts_dir = os.path.join(rootDir, "scripts")
     if bit == "32":
         build_dir = os.path.join(rootDir, "build", f"x86_{lang}")
@@ -102,7 +141,7 @@ def build_langx(lang, bit):
 
 
 def build_langx_xp(lang):
-    gen = get_generator("Visual Studio 17 2022")
+    gen = detect_vs_generator(prefer_old=True)
     scripts_dir = os.path.join(rootDir, "scripts")
     build_dir = os.path.join(rootDir, "build", f"x86_{lang}_xp")
     cmd = (
