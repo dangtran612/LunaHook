@@ -70,25 +70,21 @@ if len(sys.argv) > 1 and sys.argv[1] == "merge":
     os.makedirs(out_dir, exist_ok=True)
 
     languages = ["Chinese", "English", "Russian", "TradChinese"]
-    arch_map = {"32": "x86", "64": "x64"}
+    bits = ["32", "64"]
     artifact_root = os.path.join(rootDir, "build")
 
     for lang in languages:
         dst_lang = os.path.join(merged_root, f"Release_{lang}")
+        if os.path.exists(dst_lang):
+            shutil.rmtree(dst_lang)
         os.makedirs(dst_lang, exist_ok=True)
         copied_any = False
 
-        for bit, arch in arch_map.items():
-            candidates = [
-                os.path.join(artifact_root, f"{lang}_{bit}", f"Release_{lang}"),
-                os.path.join(artifact_root, f"{lang}_{bit}", f"{arch}_{lang}"),
-                os.path.join(artifact_root, f"{lang}_{bit}", "build", f"{arch}_{lang}"),
-                os.path.join(artifact_root, f"{arch}_{lang}"),
-            ]
-            for src in candidates:
-                if os.path.isdir(src):
-                    shutil.copytree(src, dst_lang, dirs_exist_ok=True)
-                    copied_any = True
+        for bit in bits:
+            src = os.path.join(artifact_root, f"{lang}_{bit}", f"Release_{lang}")
+            if os.path.isdir(src):
+                shutil.copytree(src, dst_lang, dirs_exist_ok=True)
+                copied_any = True
 
         if copied_any:
             target = os.path.join(out_dir, f"Release_{lang}.zip")
