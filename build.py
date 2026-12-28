@@ -124,14 +124,14 @@ def build_langx(lang, bit):
     if bit == "32":
         build_dir = os.path.join(rootDir, "build", f"x86_{lang}")
         cmd = (
-            f'cmake -DBUILD_PLUGIN=OFF -DLANGUAGE={lang} ../CMakeLists.txt '
+            f'cmake -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DBUILD_PLUGIN=OFF -DLANGUAGE={lang} ../CMakeLists.txt '
             f'-G "{gen}" -A win32 -T host=x86 -B "{build_dir}" && '
             f'cmake --build "{build_dir}" --config Release --target ALL_BUILD -j 14'
         )
     elif bit == "64":
         build_dir = os.path.join(rootDir, "build", f"x64_{lang}")
         cmd = (
-            f'cmake -DBUILD_PLUGIN=OFF -DLANGUAGE={lang} ../CMakeLists.txt '
+            f'cmake -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DBUILD_PLUGIN=OFF -DLANGUAGE={lang} ../CMakeLists.txt '
             f'-G "{gen}" -A x64 -T host=x64 -B "{build_dir}" && '
             f'cmake --build "{build_dir}" --config Release --target ALL_BUILD -j 14'
         )
@@ -145,7 +145,7 @@ def build_langx_xp(lang):
     scripts_dir = os.path.join(rootDir, "scripts")
     build_dir = os.path.join(rootDir, "build", f"x86_{lang}_xp")
     cmd = (
-        f'cmake -DBUILD_PLUGIN=OFF -DWINXP=1 -DLANGUAGE={lang} ../CMakeLists.txt '
+        f'cmake -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DBUILD_PLUGIN=OFF -DWINXP=1 -DLANGUAGE={lang} ../CMakeLists.txt '
         f'-G "{gen}" -A win32 -B "{build_dir}" && '
         f'cmake --build "{build_dir}" --config Release --target ALL_BUILD -j 14 && '
         f'call dobuildxp.bat'
