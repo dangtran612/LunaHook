@@ -17,7 +17,7 @@ jobs:
         run: python build.py loadversion | Out-File -FilePath $Env:GITHUB_OUTPUT -Encoding utf8 -Append
 
   build_xp:
-    runs-on: windows-2019
+    runs-on: windows-latest
     needs: loadversion
     strategy:
       matrix:
