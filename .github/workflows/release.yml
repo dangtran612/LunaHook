@@ -96,7 +96,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.language }}_${{ matrix.bits }}
-          path: build
+          path: builds
 
   release:
     runs-on: windows-latest
