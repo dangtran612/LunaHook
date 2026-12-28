@@ -1,135 +1,49 @@
-name: Release
+def build_langx_xp(lang):
+    gen = detect_vs_generator(prefer_old=True)
+    scripts_dir = os.path.join(rootDir, "scripts")
+    build_dir = os.path.join(rootDir, "build", f"x86_{lang}_xp")
+    cmd = (
+        f'cmake -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DBUILD_PLUGIN=OFF -DWINXP=1 -DLANGUAGE={lang} ../CMakeLists.txt '
+        f'-G "{gen}" -A win32 -B "{build_dir}" && '
+        f'cmake --build "{build_dir}" --config Release --target ALL_BUILD -j 14'
+    )
+    run_cmd(cmd, cwd=scripts_dir)
 
-on:
-  workflow_dispatch:
 
-jobs:
-  loadversion:
-    runs-on: windows-latest
-    outputs:
-      version: ${{ steps.loadversion.outputs.version }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          submodules: recursive
-      - id: loadversion
-        shell: pwsh
-        run: python build.py loadversion | Out-File -FilePath $Env:GITHUB_OUTPUT -Encoding utf8 -Append
+def build_plugin(bit):
+    gen = detect_vs_generator()
+    scripts_dir = os.path.join(rootDir, "scripts")
+    if bit == "32":
+        build_dir = os.path.join(rootDir, "build", "plugin32")
+        cmd = (
+            f'cmake -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DBUILD_CORE=OFF -DPLUGIN=1 ../CMakeLists.txt '
+            f'-G "{gen}" -A win32 -T host=x86 -B "{build_dir}" && '
+            f'cmake --build "{build_dir}" --config Release --target ALL_BUILD -j 14'
+        )
+    elif bit == "64":
+        build_dir = os.path.join(rootDir, "build", "plugin64")
+        cmd = (
+            f'cmake -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DBUILD_CORE=OFF -DPLUGIN=1 ../CMakeLists.txt '
+            f'-G "{gen}" -A x64 -T host=x64 -B "{build_dir}" && '
+            f'cmake --build "{build_dir}" --config Release --target ALL_BUILD -j 14'
+        )
+    else:
+        sys.exit(2)
+    run_cmd(cmd, cwd=scripts_dir)
 
-  build_xp:
-    runs-on: windows-latest
-    needs: loadversion
-    strategy:
-      matrix:
-        language: [Chinese, English, Russian, TradChinese]
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          submodules: recursive
-      - run: python build.py build ${{ matrix.language }} winxp
-      - name: Ensure builds directory exists before pack.py
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force -Path builds | Out-Null
-          Get-ChildItem -Force
-      - run: python scripts/pack.py
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ${{ matrix.language }}_winxp
-          path: builds/Release_${{ matrix.language }}_winxp.zip
 
-  build_plugin:
-    runs-on: windows-latest
-    needs: [loadversion]
-    strategy:
-      matrix:
-        include:
-          - cmd: plg32
-            qtarch: win32_msvc2019
-            target: plugin32
-          - cmd: plg64
-            qtarch: win64_msvc2019_64
-            target: plugin64
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          submodules: recursive
-      - uses: jurplel/install-qt-action@v3.3.0
-        with:
-          version: 5.15.2
-          host: windows
-          target: desktop
-          arch: ${{ matrix.qtarch }}
-          dir: ${{ runner.temp }}
-          setup-python: true
-      - run: python build.py ${{ matrix.cmd }}
-      - name: Inspect build output and ensure builds directory
-        shell: pwsh
-        run: |
-          Get-ChildItem -Force
-          New-Item -ItemType Directory -Force -Path builds | Out-Null
-          Get-ChildItem -Force builds
-      - run: python scripts/pack.py
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ${{ matrix.target }}
-          path: builds/${{ matrix.target }}.zip
+installVCLTL()
+scripts_dir = os.path.join(rootDir, "scripts")
+cmd_arg = sys.argv[1] if len(sys.argv) > 1 else ""
 
-  build:
-    runs-on: windows-latest
-    needs: [loadversion]
-    strategy:
-      matrix:
-        language: [Chinese, English, Russian, TradChinese]
-        bits: [32, 64]
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          submodules: recursive
-      - run: python build.py build ${{ matrix.language }} ${{ matrix.bits }}
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ${{ matrix.language }}_${{ matrix.bits }}
-          path: build
-
-  release:
-    runs-on: windows-latest
-    needs: [loadversion, build, build_plugin, build_xp]
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          submodules: recursive
-      - uses: actions/download-artifact@v4
-        with:
-          path: build
-      - name: Normalize downloaded artifact layout for build.py merge
-        shell: pwsh
-        run: |
-          Get-ChildItem -Force
-          if (Test-Path build) {
-            Get-ChildItem -Recurse -Depth 3 build | Select-Object FullName
-          } else {
-            Write-Warning "Directory 'build' does not exist after download-artifact."
-          }
-      - run: python build.py merge
-      - name: Inspect merged output
-        shell: pwsh
-        run: |
-          if (Test-Path builds) { Get-ChildItem -Force builds }
-          Get-ChildItem -Force
-      - uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ needs.loadversion.outputs.version }}
-          files: |
-            builds/*
-            build/**/*.zip
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+if cmd_arg == "plg32":
+    build_plugin("32")
+elif cmd_arg == "plg64":
+    build_plugin("64")
+elif cmd_arg == "build":
+    lang = sys.argv[2]
+    bit = sys.argv[3]
+    if bit == "winxp":
+        build_langx_xp(lang)
+    else:
+        build_langx(lang, bit)
