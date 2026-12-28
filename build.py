@@ -102,12 +102,12 @@ def build_langx(lang, bit):
 
 
 def build_langx_xp(lang):
-    gen = get_generator("Visual Studio 16 2019")
+    gen = get_generator("Visual Studio 17 2022")
     scripts_dir = os.path.join(rootDir, "scripts")
     build_dir = os.path.join(rootDir, "build", f"x86_{lang}_xp")
     cmd = (
         f'cmake -DBUILD_PLUGIN=OFF -DWINXP=1 -DLANGUAGE={lang} ../CMakeLists.txt '
-        f'-G "{gen}" -A win32 -T v141_xp -B "{build_dir}" && '
+        f'-G "{gen}" -A win32 -B "{build_dir}" && '
         f'cmake --build "{build_dir}" --config Release --target ALL_BUILD -j 14 && '
         f'call dobuildxp.bat'
     )
